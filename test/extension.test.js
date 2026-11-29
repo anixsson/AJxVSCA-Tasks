@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function createExtension(saved = {}) {
+function createExtension(saved = {}, { localTasks = true } = {}) {
   class Uri {
     constructor(value) {
       this.value = value;
@@ -99,7 +99,10 @@ function createExtension(saved = {}) {
       }
     },
     tasks: {
-      fetchTasks: async () => [workspaceTask, { name: 'User', source: 'Workspace', scope: 1 }],
+      fetchTasks: async () => [
+        ...(localTasks ? [workspaceTask] : []),
+        { name: 'User', source: 'Workspace', scope: 1 }
+      ],
       executeTask: async task => {
         executed.push(task.name);
         const execution = { task };
@@ -173,6 +176,25 @@ function createExtension(saved = {}) {
 function shared(tasks) {
   return JSON.stringify({ version: '2.0.0', tasks });
 }
+
+test('all contributed views activate independently of workspace tasks', () => {
+  const manifest = require('../package.json');
+  assert.ok(manifest.activationEvents.includes('workspaceContains:.vscode/tasks.json'));
+  for (const view of manifest.contributes.views.taskAccordion) {
+    assert.ok(manifest.activationEvents.includes(`onView:${view.id}`));
+  }
+});
+
+test('loads a shared library when the workspace has no local tasks', async () => {
+  const ext = createExtension({}, { localTasks: false });
+  assert.equal((await ext.provider.getChildren()).length, 0);
+  ext.files.set(ext.uri.toString(), shared([{ label: 'Shared', type: 'shell', command: 'echo shared' }]));
+  ext.select([ext.uri]);
+  await ext.commands.get('taskAccordion.loadFile')();
+  assert.equal((await ext.provider.getChildren())[0].label, 'Shared');
+  assert.equal(ext.state.get('sharedTasksUri'), ext.uri.toString());
+  assert.deepEqual(ext.errors, []);
+});
 
 test('picker switches sources, remembers the file, opens it, watches changes, and returns to workspace', async () => {
   const ext = createExtension();

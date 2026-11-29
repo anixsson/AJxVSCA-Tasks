@@ -20,7 +20,10 @@
     "jsonc-parser": "^3.3.1"
   },
   "activationEvents": [
-    "workspaceContains:.vscode/tasks.json"
+    "workspaceContains:.vscode/tasks.json",
+    "onView:taskAccordion.libraries",
+    "onView:taskAccordion.tasks",
+    "onView:taskAccordion.help"
   ],
   "contributes": {
     "colors": [
